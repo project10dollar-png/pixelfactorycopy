@@ -1,6 +1,6 @@
-from collections import defaultdict
 from fastapi import FastAPI, Header, HTTPException, BackgroundTasks
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from .config import get_settings
 from .models import BatchRequest, Batch, Job
@@ -10,6 +10,8 @@ settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.1.0")
 batches: dict[str, Batch] = {}
 jobs: dict[str, Job] = {}
+
+app.mount("/dashboard", StaticFiles(directory="app/static", html=True), name="dashboard")
 
 def authorize(x_api_key: str | None):
     if not x_api_key or x_api_key != settings.pixel_factory_api_key or settings.pixel_factory_api_key == "change-me":
@@ -27,6 +29,10 @@ async def run_job(job_id: str):
     except Exception as exc:
         job.status = "failed"
         job.error = str(exc)[:500]
+
+@app.get("/")
+def dashboard():
+    return FileResponse("app/static/index.html")
 
 @app.get("/health")
 def health():
