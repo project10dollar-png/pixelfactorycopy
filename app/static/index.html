@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Factory</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#edf2ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#26315c 0,transparent 35%),#0b1020}
+main{max-width:980px;margin:auto;padding:28px 18px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:clamp(28px,5vw,42px);margin:8px 0}.muted{color:#9ba8c7}.tag{border:1px solid #365b88;color:#9ed6ff;padding:6px 10px;border-radius:20px;font-size:12px}
+.panel{background:#121a30;border:1px solid #283653;border-radius:18px;padding:20px;margin-top:18px}
+label{display:block;color:#aab8d5;font-size:13px;margin:12px 0 7px}
+input,textarea,select{width:100%;padding:12px;border-radius:10px;border:1px solid #354563;background:#0c1428;color:#fff;font:inherit}
+textarea{min-height:130px;resize:vertical}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+button{border:0;border-radius:11px;padding:13px 18px;background:#8b7cff;color:#080b17;font-weight:750;font-size:14px;cursor:pointer;margin-top:14px}
+button:disabled{opacity:.5;cursor:wait}.status{white-space:pre-wrap;background:#0a1224;padding:14px;border-radius:10px;margin-top:14px;color:#cbd8f4;overflow-wrap:anywhere}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+</style></head>
+<body><main>
+<div class="top"><div><div class="muted">PROJECT10DOLLAR / INTERNAL TOOL</div><h1>Pixel Factory</h1><div class="muted">Bulk AI image production · Balanced mode · Batch limit 100</div></div><span class="tag">PRIVATE WORKSPACE</span></div>
+<section class="panel">
+<h2>Start a production batch</h2>
+<label>Internal API key</label><input id="key" type="password" placeholder="Enter PIXEL_FACTORY_API_KEY">
+<label>Prompts (one prompt per line)</label><textarea id="prompts" placeholder="A cinematic alpine village at Christmas, warm window lights&#10;Minimal botanical poster, soft watercolor"></textarea>
+<div class="grid"><div><label>Images per prompt</label><input id="count" type="number" min="1" max="100" value="1"></div><div><label>Width</label><select id="width"><option>1024</option><option>768</option><option>512</option></select></div><div><label>Height</label><select id="height"><option>1024</option><option>768</option><option>512</option></select></div></div>
+<label>Output format</label><select id="format"><option>png</option><option>jpg</option><option>webp</option></select>
+<button id="run">Submit batch</button><div class="status" id="status">Ready. GPU configuration is required before actual image generation.</div>
+</section>
+<section class="panel"><h2>Production notes</h2><p class="muted">This first dashboard submits up to 100 images per batch. Job state currently lives in API memory; configure a durable queue/database before production use. Keep this service behind private network access or Cloudflare Access.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+$("run").addEventListener("click",async()=>{
+ const prompts=$("prompts").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const count=Number($("count").value), total=prompts.length*count;
+ if(!prompts.length){$("status").textContent="Enter at least one prompt.";return}
+ if(total>100){$("status").textContent="Batch exceeds the 100-image limit.";return}
+ $("run").disabled=true;$("status").textContent="Submitting "+total+" image job(s)…";
+ try{
+  const res=await fetch("/api/batches",{method:"POST",headers:{"Content-Type":"application/json","X-API-Key":$("key").value},body:JSON.stringify({prompts,count_per_prompt:count,width:Number($("width").value),height:Number($("height").value),format:$("format").value})});
+  const data=await res.json();if(!res.ok)throw new Error(data.detail||res.statusText);
+  $("status").textContent=JSON.stringify(data,null,2);
+ }catch(e){$("status").textContent="Error: "+e.message}
+ finally{$("run").disabled=false}
+});
+</script></body></html>
